@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>recall.ai</title>
+  <meta name="description" content="recall.ai — memory-backed copilot with dictation and read-aloud." />
+  <style>
+    :root {
+      --bg: #0f1419;
+      --surface: #1a2332;
+      --border: #2d3a4f;
+      --text: #e7ecf3;
+      --muted: #8b9cb3;
+      --accent: #5eb8ff;
+      --jarvis: #3dd9c0;
+      --user: #2d4a6f;
+      --assistant: #243040;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    header {
+      padding: 0.75rem 1.25rem;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 1.15rem;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      background: linear-gradient(90deg, var(--text), var(--jarvis));
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+    .tagline {
+      margin: 0.15rem 0 0;
+      font-size: 0.72rem;
+      color: var(--muted);
+      font-weight: 400;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+    .voice-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      font-size: 0.75rem;
+      color: var(--muted);
+      cursor: pointer;
+      user-select: none;
+    }
+    .voice-label input { accent-color: var(--jarvis); }
+    .badge {
+      font-size: 0.75rem;
+      padding: 0.2rem 0.5rem;
+      border-radius: 4px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .badge.live { color: #7dcea0; border-color: #2f5c40; }
+    .badge.sim { color: #f0c674; border-color: #6b5a2a; }
+    .layout {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr min(380px, 38vw);
+      gap: 0;
+      min-height: 0;
+    }
+    @media (max-width: 840px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+    .chat-col {
+      display: flex;
+      flex-direction: column;
+      border-right: 1px solid var(--border);
+      min-height: 0;
+    }
+    @media (max-width: 840px) {
+      .chat-col { border-right: none; border-bottom: 1px solid var(--border); }
+    }
+    #log {
+      flex: 1;
+      overflow-y: auto;
+      padding: 1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+    .bubble {
+      max-width: 92%;
+      padding: 0.65rem 0.9rem;
+      border-radius: 10px;
+      line-height: 1.45;
+      font-size: 0.95rem;
+      white-space: pre-wrap;
+    }
+    .bubble.user {
+      align-self: flex-end;
+      background: var(--user);
+      border: 1px solid #3d5a80;
+    }
+    .bubble.assistant {
+      align-self: flex-start;
+      background: var(--assistant);
+      border: 1px solid var(--border);
+    }
+    .bubble.assistant.typing {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.55rem;
+      color: var(--muted);
+      font-size: 0.9rem;
+      user-select: none;
+    }
+    .loading-dots {
+      display: inline-flex;
+      gap: 5px;
+      align-items: center;
+    }
+    .loading-dots span {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--accent);
+      opacity: 0.45;
+      animation: load-dot 1s ease-in-out infinite;
+    }
+    .loading-dots span:nth-child(2) { animation-delay: 0.15s; }
+    .loading-dots span:nth-child(3) { animation-delay: 0.3s; }
+    @keyframes load-dot {
+      0%, 100% { transform: translateY(0); opacity: 0.35; }
+      50% { transform: translateY(-5px); opacity: 1; }
+    }
+    .composer {
+      padding: 0.75rem 1rem;
+      border-top: 1px solid var(--border);
+      display: flex;
+      gap: 0.5rem;
+      align-items: flex-end;
+    }
+    .composer-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+    }
+    #btnMic {
+      padding: 0.45rem 0.65rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 1.15rem;
+      line-height: 1;
+      cursor: pointer;
+    }
+    #btnMic:hover:not(:disabled) { border-color: var(--jarvis); }
+    #btnMic:disabled { opacity: 0.6; cursor: wait; }
+    #btnMic.listening {
+      border-color: var(--jarvis);
+      box-shadow: 0 0 0 2px rgba(61, 217, 192, 0.25);
+      animation: mic-pulse 1.2s ease-in-out infinite;
+    }
+    @keyframes mic-pulse {
+      50% { opacity: 0.85; }
+    }
+    .composer textarea {
+      flex: 1;
+      resize: none;
+      min-height: 44px;
+      max-height: 120px;
+      padding: 0.6rem 0.75rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font: inherit;
+    }
+    .composer button[type="submit"] {
+      padding: 0 1rem;
+      border-radius: 8px;
+      border: none;
+      background: var(--accent);
+      color: #0a0e14;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    #btnStop {
+      border-color: #8b4a4a;
+      color: #e8a0a0;
+    }
+    #btnStop:hover:not(:disabled) {
+      border-color: #c06060;
+      color: #f0c0c0;
+    }
+    .side {
+      background: var(--surface);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+    .side h2 {
+      margin: 0;
+      padding: 0.75rem 1rem;
+      font-size: 0.85rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      border-bottom: 1px solid var(--border);
+    }
+    #memories {
+      flex: 1;
+      overflow-y: auto;
+      padding: 0.5rem 0.75rem;
+      font-size: 0.82rem;
+    }
+    .mem-item {
+      padding: 0.5rem 0.6rem;
+      margin-bottom: 0.4rem;
+      border-radius: 6px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+    }
+    .mem-item .kind {
+      font-size: 0.7rem;
+      color: var(--accent);
+      margin-bottom: 0.25rem;
+    }
+    .mem-item .meta {
+      font-size: 0.68rem;
+      color: var(--muted);
+      margin-top: 0.35rem;
+    }
+    .memory-wrap { border-bottom: 1px solid var(--border); }
+    .memory-wrap > .memory-bar + .memory-bar { border-top: 1px solid var(--border); }
+    .toolbar {
+      display: flex;
+      gap: 0.5rem;
+      align-items: center;
+    }
+    button.ghost {
+      background: transparent;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      padding: 0.35rem 0.65rem;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.8rem;
+    }
+    button.ghost:hover { color: var(--text); border-color: var(--muted); }
+    .hint { font-size: 0.8rem; color: var(--muted); max-width: 36rem; line-height: 1.4; }
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.55);
+      z-index: 1000;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+    }
+    .modal-overlay.open { display: flex; }
+    .modal-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      max-width: 420px;
+      width: 100%;
+      padding: 1rem 1.1rem;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+    }
+    .modal-panel.context-panel {
+      max-width: min(640px, 96vw);
+      max-height: 85vh;
+      display: flex;
+      flex-direction: column;
+    }
+    .modal-panel.context-panel #injected {
+      flex: 1;
+      min-height: 120px;
+      max-height: 55vh;
+      overflow: auto;
+      margin: 0 0 0.75rem;
+      padding: 0.65rem 0.75rem;
+      font-family: ui-monospace, monospace;
+      font-size: 0.78rem;
+      line-height: 1.4;
+      white-space: pre-wrap;
+      color: #c5d4e8;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+    .modal-panel h3 { margin: 0 0 0.5rem; font-size: 1rem; }
+    .modal-panel p.h { margin: 0 0 0.75rem; font-size: 0.85rem; color: var(--muted); line-height: 1.4; }
+    .modal-panel textarea {
+      width: 100%;
+      min-height: 100px;
+      margin-bottom: 0.75rem;
+      padding: 0.6rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font: inherit;
+      resize: vertical;
+    }
+    .modal-actions { display: flex; gap: 0.5rem; justify-content: flex-end; }
+    .toast {
+      position: fixed;
+      bottom: 1.25rem;
+      left: 50%;
+      transform: translateX(-50%) translateY(100px);
+      background: #2f5c40;
+      color: #e7ecf3;
+      padding: 0.6rem 1.2rem;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      z-index: 1001;
+      opacity: 0;
+      transition: transform 0.25s, opacity 0.25s;
+      pointer-events: none;
+    }
+    .toast.show {
+      transform: translateX(-50%) translateY(0);
+      opacity: 1;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <h1>recall.ai</h1>
+      <p class="tagline">Memory-backed copilot</p>
+    </div>
+    <div class="toolbar">
+      <span id="modeBadge" class="badge">…</span>
+      <label class="voice-label" title="Uses browser speech synthesis after each assistant reply">
+        <input type="checkbox" id="voiceOut" />
+        Read replies aloud
+      </label>
+      <button type="button" class="ghost" id="btnContext" title="View the memory/context block sent to the model on the last turn (for debugging)">Context sent</button>
+      <button type="button" class="ghost" id="btnReset">Clear all memory</button>
+    </div>
+  </header>
+  <div class="layout">
+    <div class="chat-col">
+      <div id="log"></div>
+      <form class="composer" id="form">
+        <textarea id="input" rows="2" placeholder="Speak or type — e.g. training for a half marathon; vegetarian meals." required></textarea>
+        <div class="composer-actions">
+          <button type="button" id="btnMic" title="Dictate (browser speech recognition)">🎤</button>
+          <button type="button" id="btnStop" class="ghost" title="Stop the current reply" hidden>Stop</button>
+          <button type="submit" id="send">Send</button>
+        </div>
+      </form>
+    </div>
+    <aside class="side">
+      <h2>Stored memories</h2>
+      <div id="memories"></div>
+    </aside>
+  </div>
+  <div id="contextModal" class="modal-overlay" aria-hidden="true">
+    <div class="modal-panel context-panel" role="dialog" aria-labelledby="contextModalTitle">
+      <h3 id="contextModalTitle">Context sent to model</h3>
+      <p class="h">Memory block from the last chat turn (for your records / debugging). Not shown in the main layout by default.</p>
+      <div id="injected">Send a message first, then open this panel to see what reached the model.</div>
+      <div class="modal-actions">
+        <button type="button" class="ghost" id="contextModalClose">Close</button>
+      </div>
+    </div>
+  </div>
+  <div id="toast" class="toast">Record saved</div>
+  <script>
+    const log = document.getElementById("log");
+    const injected = document.getElementById("injected");
+    const memoriesEl = document.getElementById("memories");
+    const input = document.getElementById("input");
+    const form = document.getElementById("form");
+    const send = document.getElementById("send");
+    const modeBadge = document.getElementById("modeBadge");
+    const toast = document.getElementById("toast");
+    const contextModal = document.getElementById("contextModal");
+    const contextModalClose = document.getElementById("contextModalClose");
+    const btnContext = document.getElementById("btnContext");
+    const voiceOut = document.getElementById("voiceOut");
+    const btnMic = document.getElementById("btnMic");
+    const btnStop = document.getElementById("btnStop");
+    let chatTurnId = 0;
+    let chatAbortController = null;
+    let activeTypingEl = null;
+
+    function setChatStreaming(on) {
+      btnStop.hidden = !on;
+    }
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    let recog = null;
+    if (SpeechRec) {
+      recog = new SpeechRec();
+      recog.lang = "en-US";
+      recog.continuous = false;
+      recog.interimResults = false;
+      recog.onresult = (ev) => {
+        const t = ev.results[0][0].transcript.trim();
+        input.value = (input.value ? input.value.trim() + " " : "") + t;
+      };
+      recog.onend = () => {
+        btnMic.classList.remove("listening");
+        btnMic.disabled = false;
+      };
+      recog.onerror = () => {
+        btnMic.classList.remove("listening");
+        btnMic.disabled = false;
+        showToast("Dictation error — check mic permission / use Chrome or Edge");
+      };
+    }
+
+    function speakReply(text) {
+      if (!voiceOut.checked || !text) return;
+      window.speechSynthesis.cancel();
+      const clean = text
+        .replace(/\*\*([^*]+)\*\*/g, "$1")
+        .replace(/\[([^\]]+)\]/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+      if (!clean) return;
+      const u = new SpeechSynthesisUtterance(clean);
+      u.rate = 1;
+      window.speechSynthesis.speak(u);
+    }
+
+    function openContextModal() {
+      contextModal.classList.add("open");
+      contextModal.setAttribute("aria-hidden", "false");
+    }
+    function closeContextModal() {
+      contextModal.classList.remove("open");
+      contextModal.setAttribute("aria-hidden", "true");
+    }
+    btnContext.addEventListener("click", openContextModal);
+    contextModalClose.addEventListener("click", closeContextModal);
+    contextModal.addEventListener("click", (e) => {
+      if (e.target === contextModal) closeContextModal();
+    });
+
+    btnMic.addEventListener("click", () => {
+      if (!recog) {
+        showToast("Speech input needs Chrome or Edge");
+        return;
+      }
+      btnMic.classList.add("listening");
+      btnMic.disabled = true;
+      try {
+        recog.start();
+      } catch {
+        btnMic.classList.remove("listening");
+        btnMic.disabled = false;
+        showToast("Mic busy — wait, then try again");
+      }
+    });
+
+    function showToast(msg) {
+      toast.textContent = msg || "Record saved";
+      toast.classList.add("show");
+      setTimeout(() => toast.classList.remove("show"), 2600);
+    }
+
+    function bubble(text, role) {
+      const d = document.createElement("div");
+      d.className = "bubble " + role;
+      d.textContent = text;
+      log.appendChild(d);
+      log.scrollTop = log.scrollHeight;
+    }
+
+    function showTypingIndicator() {
+      const row = document.createElement("div");
+      row.className = "bubble assistant typing";
+      row.setAttribute("aria-live", "polite");
+      row.setAttribute("aria-busy", "true");
+      row.innerHTML =
+        '<span class="loading-dots" aria-hidden="true"><span></span><span></span><span></span></span>' +
+        '<span>Thinking…</span>';
+      log.appendChild(row);
+      log.scrollTop = log.scrollHeight;
+      return row;
+    }
+
+    function removeTypingIndicator(el) {
+      if (el && el.parentNode) el.parentNode.removeChild(el);
+    }
+
+    async function loadMemories() {
+      const r = await fetch("/api/memories");
+      const data = await r.json();
+      memoriesEl.innerHTML = "";
+      if (!data.memories.length) {
+        memoriesEl.textContent = "(none yet)";
+        return;
+      }
+      for (const m of data.memories) {
+        const div = document.createElement("div");
+        div.className = "mem-item";
+        const tagStr =
+          Array.isArray(m.tags) && m.tags.length
+            ? `<div class="meta">tags: ${escapeHtml(m.tags.join(", "))}</div>`
+            : "";
+        const sens =
+          m.sensitivity && m.sensitivity !== "low"
+            ? `<div class="meta">sensitivity: ${escapeHtml(m.sensitivity)}</div>`
+            : "";
+        div.innerHTML = `<div class="kind">${escapeHtml(m.kind)}</div><div>${escapeHtml(m.content)}</div>${tagStr}${sens}`;
+        memoriesEl.appendChild(div);
+      }
+    }
+
+    function escapeHtml(s) {
+      const t = document.createElement("textarea");
+      t.textContent = s;
+      return t.innerHTML;
+    }
+
+    function setMode(mode) {
+      modeBadge.textContent = mode === "live" ? "Claude API" : mode === "simulated" ? "Simulated (no API key)" : "Error";
+      modeBadge.className = "badge" + (mode === "live" ? " live" : mode === "simulated" ? " sim" : "");
+    }
+
+    btnStop.addEventListener("click", () => {
+      if (chatAbortController) chatAbortController.abort();
+    });
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const msg = input.value.trim();
+      if (!msg) return;
+
+      const myTurn = ++chatTurnId;
+      if (chatAbortController) chatAbortController.abort();
+      removeTypingIndicator(activeTypingEl);
+      activeTypingEl = null;
+
+      bubble(msg, "user");
+      input.value = "";
+
+      chatAbortController = new AbortController();
+      activeTypingEl = showTypingIndicator();
+      setChatStreaming(true);
+
+      try {
+        const r = await fetch("/api/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ message: msg }),
+          signal: chatAbortController.signal,
+        });
+        const data = await r.json();
+        if (myTurn !== chatTurnId) return;
+        if (!r.ok) throw new Error(data.detail || r.statusText);
+        removeTypingIndicator(activeTypingEl);
+        activeTypingEl = null;
+        bubble(data.assistant, "assistant");
+        speakReply(data.assistant);
+        injected.textContent = data.injected_context || "(empty)";
+        setMode(data.mode);
+        await loadMemories();
+      } catch (err) {
+        if (myTurn !== chatTurnId) return;
+        removeTypingIndicator(activeTypingEl);
+        activeTypingEl = null;
+        window.speechSynthesis.cancel();
+        if (err.name === "AbortError") {
+          bubble("Stopped.", "assistant");
+        } else {
+          bubble(String(err), "assistant");
+          setMode("error");
+        }
+      } finally {
+        if (myTurn === chatTurnId) {
+          setChatStreaming(false);
+          chatAbortController = null;
+        }
+      }
+    });
+
+    document.getElementById("btnReset").addEventListener("click", async () => {
+      if (!confirm("Delete all stored memories for this demo user?")) return;
+      await fetch("/api/reset", { method: "POST" });
+      log.innerHTML = "";
+      injected.textContent = "Send a message first, then open Context sent to see what reached the model.";
+      await loadMemories();
+      setMode("simulated");
+    });
+
+    fetch("/api/memories").then((r) => r.json()).then((d) => {
+      setMode(d.memories.length ? "simulated" : "simulated");
+      loadMemories();
+    });
+  </script>
+</body>
+</html>

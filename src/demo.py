@@ -136,7 +136,7 @@ def run_dry_run_demo(db_path: str) -> None:
 
 
 async def main() -> None:
-    parser = argparse.ArgumentParser(description="Personal Context Engine demo")
+    parser = argparse.ArgumentParser(description="recall.ai demo (memory + Claude Agent SDK)")
     parser.add_argument(
         "--dry-run",
         action="store_true",

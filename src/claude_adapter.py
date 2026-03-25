@@ -10,7 +10,7 @@ from write_policy import extract_candidate_memories, resolve_conflicts
 
 
 class PersonalContextBridge:
-    """Wires memory retrieval (UserPromptSubmit hook) and post-turn writeback."""
+    """recall.ai: wires memory retrieval (UserPromptSubmit hook) and post-turn writeback."""
 
     def __init__(self, store: MemoryStore, user_id: str) -> None:
         self.store = store

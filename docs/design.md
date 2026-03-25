@@ -1,8 +1,8 @@
 # Design
 
-This project is built around one idea: **memory persistence and prompt context are separate concerns**.
+I designed this project around the idea that **memory persistence** and **prompt context** are **separate concerns**.
 
-A personal assistant may accumulate hundreds of memory rows over time, but only a handful should influence the next completion. Storing everything is easy; **governing** what is written, what is retired, and what is injected is the harder problem.
+A personal assistant may accumulate hundreds of memory rows over time, but only a handful should influence the next completion. Storing everything is easy; **governing** what is written, what is retired, and what is injected is the harder problem. In one sentence: a personal assistant needs **memory governance**—typed memories, selective writeback, conflict resolution, active task tracking, and **prompt-budget-aware** context injection.
 
 ## Separation of responsibilities
 

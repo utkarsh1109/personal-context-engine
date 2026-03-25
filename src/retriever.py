@@ -101,8 +101,11 @@ def top_memories(
     user_id: str,
     query: str | None,
     limit: int = 8,
+    kinds_filter: frozenset[MemoryKind] | None = None,
 ) -> list[MemoryRecord]:
     candidates = retrieve_candidates(store, user_id, query)
+    if kinds_filter is not None:
+        candidates = [m for m in candidates if m.kind in kinds_filter]
     ranked = sorted(
         (ScoredMemory(m, score_memory(m, query)) for m in candidates),
         key=lambda x: -x.score,

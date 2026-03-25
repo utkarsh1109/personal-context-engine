@@ -148,6 +148,10 @@ class MemoryStore:
     def list_active_for_user(self, user_id: str) -> list[MemoryRecord]:
         return self.search_memories(user_id, query=None, limit=500, status=MemoryStatus.ACTIVE)
 
+    def delete_all_for_user(self, user_id: str) -> None:
+        with self._conn() as conn:
+            conn.execute("DELETE FROM memories WHERE user_id = ?", (user_id,))
+
 
 def init_db(db_path: str | None = None) -> None:
     path = db_path or default_db_path()

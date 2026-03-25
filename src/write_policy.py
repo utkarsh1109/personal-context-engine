@@ -154,6 +154,14 @@ def extract_candidate_memories(
                 )
             )
 
+    # Same sentence matched both "task" and "profile" heuristics: keep profile only
+    profile_texts = {c.content for c in candidates if c.kind == MemoryKind.PROFILE}
+    candidates = [
+        c
+        for c in candidates
+        if not (c.kind == MemoryKind.TASK and c.content in profile_texts)
+    ]
+
     # Deduplicate by kind+content fingerprint
     seen: set[tuple[str, str]] = set()
     unique: list[MemoryRecord] = []
